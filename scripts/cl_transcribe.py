@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from cl_common import (CONFIG_DIR, Timer, add_cuda_dll_dirs, fmt_ts, lang_strings, load_config, log,
-                       write_json, write_text)
+                       stub_av_if_blocked, write_json, write_text)
 
 
 @contextmanager
@@ -77,6 +77,7 @@ def pick_device(force_cpu=False):
 
 def load_model(device, compute, name):
     add_cuda_dll_dirs()
+    stub_av_if_blocked()
     from faster_whisper import WhisperModel
     return WhisperModel(name, device=device, compute_type=compute)
 
@@ -119,6 +120,7 @@ def transcribe(job: Path, wav: Path, language=None, force_cpu=False, model_name=
 
 
 def _transcribe(job: Path, wav: Path, language=None, force_cpu=False, model_name=None) -> dict:
+    stub_av_if_blocked()
     from faster_whisper import BatchedInferencePipeline
     device, compute, name = pick_device(force_cpu)
     if model_name:

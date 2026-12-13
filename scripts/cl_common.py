@@ -199,6 +199,27 @@ def add_cuda_dll_dirs() -> None:
                 os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
 
 
+def stub_av_if_blocked() -> bool:
+    """faster-whisper imports PyAV (`av`) at import time, but needs it only to decode audio files. The clipper
+    always hands it audio already decoded by ffmpeg (a numpy array), so when Windows Smart App Control or an
+    antivirus blocks PyAV's DLLs, a stand-in module lets faster-whisper import and work. Returns True when the
+    stand-in is in use. Call it before any `import faster_whisper`."""
+    mod = sys.modules.get("av")
+    if mod is not None:
+        return bool(getattr(mod, "_clipper_stub", False))
+    try:
+        import av  # noqa: F401
+        return False
+    except Exception:
+        import types
+        for name in [n for n in sys.modules if n == "av" or n.startswith("av.")]:
+            del sys.modules[name]
+        stub = types.ModuleType("av")
+        stub._clipper_stub = True
+        sys.modules["av"] = stub
+        return True
+
+
 class Timer:
     def __init__(self):
         self.t0 = time.time()

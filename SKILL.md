@@ -27,6 +27,9 @@ If a command stops with "YouTube asks to sign in" (bot check after many download
 ask the user if you may use their browser login, then re-run the same command with
 `--cookies-from-browser firefox` (they must be logged into YouTube there; Chrome cookies often fail on
 Windows). Never add cookies without asking.
+If Windows Smart App Control or an antivirus blocks PyAV (`av`), the clipper works around it by itself:
+faster-whisper gets audio already decoded by ffmpeg, so `av` is never used. Setup shows a `PyAV (av)` line
+as OK. Never ask the user to turn off Smart App Control, and never rewrite the transcription code for this.
 
 ## 1. Input
 

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from cl_common import (FONTS, IS_MAC, IS_WIN, YUNET, add_cuda_dll_dirs, load_config, log, run, save_config,
-                       which)
+                       stub_av_if_blocked, which)
 
 PIP = {  # import name -> pip package
     "yt_dlp": "yt-dlp[default]",
@@ -32,6 +32,8 @@ def pip_install(pkgs):
 
 
 def has_module(name):
+    if name == "faster_whisper":
+        stub_av_if_blocked()
     try:
         importlib.import_module(name)
         return True
@@ -83,10 +85,11 @@ def test_gpu_whisper():
     wav = Path(tempfile.gettempdir()) / "stream_clipper_test.wav"
     run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-ar", "16000",
          "-ac", "1", str(wav)])
-    code = ("import sys;sys.path.insert(0,sys.argv[1]);from cl_common import add_cuda_dll_dirs;"
-            "add_cuda_dll_dirs();from faster_whisper import WhisperModel;"
+    code = ("import sys;sys.path.insert(0,sys.argv[1]);from cl_common import add_cuda_dll_dirs,stub_av_if_blocked;"
+            "add_cuda_dll_dirs();stub_av_if_blocked();from faster_whisper import WhisperModel;"
+            "from cl_transcribe import read_wav;"
             "m=WhisperModel('tiny',device='cuda',compute_type='float16');"
-            "s,i=m.transcribe(sys.argv[2]);list(s);print('GPU_OK')")
+            "s,i=m.transcribe(read_wav(sys.argv[2]));list(s);print('GPU_OK')")
     r = subprocess.run([sys.executable, "-I", "-c", code, str(Path(__file__).parent), str(wav)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if "GPU_OK" in r.stdout:
@@ -113,6 +116,8 @@ def main(install: bool = True, force_cpu: bool = False, cookies_browser=None):
         rows.append((pkg, good, "" if good else "pip install " + pkg))
         if not good and mod not in OPTIONAL:
             ok_all = False
+    if stub_av_if_blocked():
+        rows.append(("PyAV (av)", True, "blocked by Windows, not needed: audio goes through ffmpeg"))
     # ffmpeg
     ff, has_ass, encs = ffmpeg_features()
     if (not ff or not has_ass) and install:
